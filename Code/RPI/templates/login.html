@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#06121d">
+<title>LoRa Climate Net - Login</title>
+<style>
+:root{--ink:#06121d;--deep:#0a1d2e;--card:#0e2438;--line:rgba(140,190,220,.16);--text:#e6f1f8;--muted:#8aa5b8;--teal:#2fd9c4;--sky:#5cb4ff;--bad:#ff6b7a;
+ --font:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;color:var(--text);font-family:var(--font);
+ background:radial-gradient(800px 500px at 80% -5%,rgba(47,217,196,.2),transparent 60%),
+ radial-gradient(700px 500px at -5% 100%,rgba(92,180,255,.16),transparent 60%),var(--ink);overflow:hidden}
+.rings{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none}
+.rings i{position:absolute;border:1px solid rgba(47,217,196,.18);border-radius:50%;width:300px;height:300px;animation:ring 7s linear infinite;opacity:0}
+.rings i:nth-child(2){animation-delay:2.3s}.rings i:nth-child(3){animation-delay:4.6s}
+@keyframes ring{0%{transform:scale(.5);opacity:.8}100%{transform:scale(4.2);opacity:0}}
+.login-card{position:relative;width:100%;max-width:400px;padding:34px 30px;border-radius:20px;
+ background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02)),rgba(14,36,56,.85);
+ border:1px solid var(--line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+ box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.mark{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;color:#04202a;
+ background:linear-gradient(135deg,var(--teal),var(--sky));margin-bottom:20px}
+h2{margin:0;font-size:26px;letter-spacing:-.3px}
+.sub{color:var(--muted);margin:8px 0 6px;font-size:14.5px}
+label{display:block;margin:20px 0 7px;font-size:13px;color:var(--muted)}
+input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:var(--deep);color:var(--text);font:inherit;font-size:16px}
+input:focus{outline:2px solid var(--teal);outline-offset:1px;border-color:transparent}
+button{width:100%;margin-top:26px;padding:14px;border:0;border-radius:12px;font:inherit;font-size:16px;font-weight:600;cursor:pointer;
+ background:linear-gradient(135deg,var(--teal),var(--sky));color:#04202a;transition:transform .15s,filter .15s}
+button:hover{filter:brightness(1.08)}button:active{transform:scale(.98)}
+button:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+.error{margin:16px 0 0;padding:11px 13px;border-radius:10px;font-size:14px;color:#ffb3bc;background:rgba(255,107,122,.12);border-left:4px solid var(--bad)}
+.foot{margin:22px 0 0;text-align:center;font-size:12px;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){.rings i{animation:none}button{transition:none}}
+</style>
+</head>
+<body>
+<div class="rings" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="login-card">
+ <div class="mark"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12a10 10 0 0 1 14 0M8 15a6 6 0 0 1 8 0"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/></svg></div>
+ <h2>LoRa Climate Net</h2>
+ <p class="sub">Sign in to access the climate monitoring dashboard.</p>
+
+ {% if error %}
+ <p class="error">{{ error }}</p>
+ {% endif %}
+
+ <form method="POST">
+  <label for="username">Username</label>
+  <input id="username" name="username" autocomplete="username" required>
+
+  <label for="password">Password</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" required>
+
+  <button type="submit">Sign in</button>
+ </form>
+ <p class="foot">Raspberry Pi local monitoring dashboard</p>
+</div>
+</body>
+</html>

@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#06121d">
+<title>LoRa Climate Net | Monitoring</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root{
+ --ink:#06121d; --deep:#0a1d2e; --card:#0e2438; --card2:#12304a; --line:rgba(140,190,220,.14);
+ --text:#e6f1f8; --muted:#8aa5b8; --teal:#2fd9c4; --warm:#ffb15c; --sky:#5cb4ff;
+ --ok:#35e0a1; --bad:#ff6b7a; --warn:#ffc14d;
+ --font:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{margin:0;color:var(--text);font-family:var(--font);font-variant-numeric:tabular-nums;
+ background:radial-gradient(900px 500px at 85% -5%,rgba(47,217,196,.16),transparent 60%),
+ radial-gradient(700px 500px at -5% 20%,rgba(92,180,255,.12),transparent 60%),var(--ink);
+ background-attachment:fixed;min-height:100vh;line-height:1.45}
+.topbar{position:sticky;top:0;z-index:20;background:rgba(6,18,29,.78);backdrop-filter:blur(14px);
+ -webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0)}
+.topbar-in{max-width:1400px;margin:auto;display:flex;align-items:center;gap:18px;padding:12px 20px}
+.logo{display:flex;align-items:center;gap:11px;font-weight:700;font-size:18px;letter-spacing:.2px;white-space:nowrap}
+.logo-mark{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;
+ background:linear-gradient(135deg,var(--teal),var(--sky));color:#04202a}
+.logo small{display:block;font-weight:400;font-size:11.5px;color:var(--muted);letter-spacing:0}
+nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;flex:1}
+nav::-webkit-scrollbar{display:none}
+nav a{color:var(--muted);text-decoration:none;font-size:13px;padding:8px 12px;border-radius:8px;white-space:nowrap}
+nav a:hover{color:var(--text);background:rgba(255,255,255,.06)}
+.status-chip{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);
+ border:1px solid var(--line);border-radius:30px;padding:7px 13px;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:#667;display:inline-block}
+.dot.green{background:var(--ok);box-shadow:0 0 0 0 rgba(53,224,161,.6);animation:pulse 2s infinite}
+.dot.red{background:var(--bad)}
+@keyframes pulse{70%{box-shadow:0 0 0 8px rgba(53,224,161,0)}100%{box-shadow:0 0 0 0 rgba(53,224,161,0)}}
+.topbar form{margin:0}
+main{max-width:1400px;margin:auto;padding:8px 20px 40px}
+.hero{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;padding:34px 0 8px}
+.hero h1{margin:0;font-size:clamp(26px,4.4vw,42px);line-height:1.1;font-weight:700;letter-spacing:-.5px}
+.hero p{margin:10px 0 0;color:var(--muted);max-width:560px}
+.hero-stat{display:flex;gap:26px;flex-wrap:wrap}
+.hero-stat div{min-width:96px}
+.hero-stat b{display:block;font-size:clamp(28px,4vw,40px);font-weight:700;line-height:1}
+.hero-stat span{font-size:12.5px;color:var(--muted)}
+.hero-stat .t b{color:var(--warm)}.hero-stat .h b{color:var(--sky)}.hero-stat .o b{color:var(--teal)}
+.sec{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin:38px 0 14px}
+.sec h2{margin:0;font-size:21px;letter-spacing:-.2px}
+.sec p{margin:4px 0 0;color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.card,.panel{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015)),var(--card);
+ border:1px solid var(--line);border-radius:16px;padding:20px;min-width:0}
+.panel{margin-top:14px}
+.panel h3{margin:0 0 14px;font-size:15px;font-weight:600}
+.metric-label{color:var(--muted);font-size:13px}
+.metric-value{font-size:28px;font-weight:700;margin-top:8px}
+.metric-foot{color:var(--muted);font-size:12px;margin-top:6px}
+.node-card{position:relative;overflow:hidden;padding:0}
+.node-body{padding:20px}
+.thermal{height:5px;background:#37506a}
+.is-online .thermal{background:linear-gradient(90deg,var(--sky),var(--teal),var(--warm))}
+.is-offline{opacity:.82}.is-offline .thermal{background:var(--bad)}
+.node-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.node-top h3{margin:0;font-size:17px}
+.pill{border-radius:30px;padding:5px 11px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.pill.online{color:#7df2c4;background:rgba(53,224,161,.13)}
+.pill.offline{color:#ff9aa5;background:rgba(255,107,122,.14)}
+.big-temp{font-size:46px;font-weight:700;line-height:1;margin:20px 0 4px;color:var(--warm)}
+.big-temp small{font-size:20px;font-weight:500;color:var(--muted);margin-left:2px}
+.hum-row{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:14px}
+.hum-row b{color:var(--sky);font-size:16px}
+.bar{height:6px;border-radius:6px;background:rgba(255,255,255,.08);margin-top:7px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--sky),var(--teal));border-radius:6px;transition:width .8s}
+.node-meta{color:var(--muted);font-size:12px;line-height:1.7;margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.link-row{display:flex;align-items:center;margin-top:2px}
+.sig{display:inline-flex;gap:2px;align-items:flex-end;height:14px;margin-right:8px}
+.sig i{width:4px;background:rgba(255,255,255,.16);border-radius:1px}
+.sig i:nth-child(1){height:4px}.sig i:nth-child(2){height:7px}.sig i:nth-child(3){height:10px}.sig i:nth-child(4){height:14px}
+.sig.lv1 i:nth-child(-n+1){background:var(--bad)}.sig.lv2 i:nth-child(-n+2){background:var(--warn)}
+.sig.lv3 i:nth-child(-n+3){background:var(--teal)}.sig.lv4 i:nth-child(-n+4){background:var(--ok)}
+.node-sub{color:var(--muted);font-size:12.5px;margin-top:3px;font-weight:400;min-height:1em}
+.name-row{display:grid;grid-template-columns:80px 1fr 1.4fr;gap:10px;align-items:center;margin-bottom:10px}
+.name-row input{width:100%}
+.controls{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.control label{display:block;color:var(--muted);font-size:12.5px;margin-bottom:6px}
+select,input{background:var(--deep);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:14px;color:var(--text)}
+select:focus,input:focus,button:focus-visible,nav a:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+button{border:0;border-radius:10px;padding:11px 18px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;
+ background:linear-gradient(135deg,var(--teal),var(--sky));color:#04202a;transition:transform .15s,filter .15s}
+button:hover{filter:brightness(1.08)}button:active{transform:scale(.97)}
+button.ghost{background:transparent;color:var(--text);border:1px solid var(--line);font-weight:500;padding:8px 14px;font-size:13px}
+button.danger{background:linear-gradient(135deg,#ff6b7a,#d83f58);color:#fff}
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.chart-wrap{position:relative;height:280px}.chart-wrap.tall{height:330px}
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+.stat{background:var(--deep);border:1px solid var(--line);padding:13px;border-radius:12px}
+.stat span{display:block;color:var(--muted);font-size:12px}
+.stat strong{display:block;font-size:19px;margin-top:6px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:760px}
+th,td{text-align:left;border-bottom:1px solid var(--line);padding:13px 10px;font-size:13.5px}
+th{color:var(--muted);font-size:12.5px;font-weight:500}
+tr:last-child td{border-bottom:0}
+.alert-list{display:grid;gap:9px}
+.alert{padding:13px 15px;border-radius:12px;background:rgba(255,255,255,.04);border-left:4px solid var(--muted);font-size:13.5px}
+.alert.warning{background:rgba(255,193,77,.09);border-color:var(--warn)}
+.alert.danger{background:rgba(255,107,122,.1);border-color:var(--bad)}
+.alert.success{background:rgba(53,224,161,.09);border-color:var(--ok)}
+.settings-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.settings-grid input{width:100%}
+.muted{color:var(--muted);font-size:12.5px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:24px 20px calc(24px + env(safe-area-inset-bottom,0))}
+@media(max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .topbar-in{flex-wrap:wrap}nav{order:3;flex-basis:100%}}
+@media(max-width:650px){main{padding:4px 12px 30px}.topbar-in{padding:10px 12px}.status-chip span#serverStatus{display:none}
+ .grid{gap:10px}.card,.panel{padding:15px}.node-body{padding:15px}.big-temp{font-size:36px}.metric-value{font-size:23px}
+ .chart-grid{grid-template-columns:1fr}.chart-wrap{height:240px}.stats-grid{grid-template-columns:repeat(2,1fr)}
+ .logo small{display:none}.name-row{grid-template-columns:1fr}}
+@media(max-width:380px){.grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<div class="topbar"><div class="topbar-in">
+ <div class="logo">
+  <span class="logo-mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12a10 10 0 0 1 14 0M8 15a6 6 0 0 1 8 0"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/></svg></span>
+  <div>LoRa Climate Net<small>Wireless environmental monitoring</small></div>
+ </div>
+ <nav>
+  <a href="#overview">Overview</a><a href="#nodes">Nodes</a><a href="#health">Health</a>
+  <a href="#analytics">Analytics</a><a href="#history">History</a><a href="#alerts">Alerts</a>
+  <a href="#export">Export</a>{% if session.get('role') == 'admin' %}<a href="#admin">Admin</a>{% endif %}
+ </nav>
+ <div class="status-chip"><span class="dot" id="serverDot"></span><span id="serverStatus">Checking dashboard...</span></div>
+ <form action="{{ url_for('logout') }}" method="POST"><button type="submit" class="ghost">Log out</button></form>
+</div></div>
+
+<main>
+ <section class="hero" id="overview">
+  <div>
+   <h1>Temperature and Humidity Monitoring</h1>
+  </div>
+  <div class="hero-stat">
+   <div class="t"><b id="heroTemp">--</b><span>Average temperature</span></div>
+   <div class="h"><b id="heroHum">--</b><span>Average humidity</span></div>
+   <div class="o"><b id="heroOnline">--</b><span>Nodes online</span></div>
+  </div>
+ </section>
+
+ <div class="sec"><div><h2>Network overview</h2><p>Live status of your four wireless sensor nodes</p></div>
+  <span class="muted" id="lastUpdated">Waiting for update...</span></div>
+ <div class="grid">
+  <div class="card"><div class="metric-label">Delivery ratio (24 h)</div><div class="metric-value" id="overallPdr">--</div><div class="metric-foot">Packets received vs expected</div></div>
+  <div class="card"><div class="metric-label">Online nodes</div><div class="metric-value" id="onlineNodes">--</div><div class="metric-foot">Packet received within the offline timeout</div></div>
+  <div class="card"><div class="metric-label">Average temperature</div><div class="metric-value" id="averageTemp">--</div><div class="metric-foot">Latest available node readings</div></div>
+  <div class="card"><div class="metric-label">Average humidity</div><div class="metric-value" id="averageHumidity">--</div><div class="metric-foot">Latest available node readings</div></div>
+  <div class="card"><div class="metric-label">Stored readings</div><div class="metric-value" id="totalReadings">--</div><div class="metric-foot">Records in local database</div></div>
+  <div class="card"><div class="metric-label">Offline nodes</div><div class="metric-value" id="offlineNodes">--</div><div class="metric-foot">No recent packet</div></div>
+  <div class="card"><div class="metric-label">Dashboard uptime</div><div class="metric-value" id="dashboardUptime">--</div><div class="metric-foot">Since Flask server started</div></div>
+  <div class="card"><div class="metric-label">Gateway status</div><div class="metric-value" id="gatewayStatus">--</div><div class="metric-foot" id="gatewayFoot">Checking gateway...</div></div>
+ </div>
+
+ <div class="sec" id="nodes"><div><h2>Sensor nodes</h2><p>Latest temperature, humidity and communication status</p></div></div>
+ <div class="grid" id="nodeGrid"><div class="card">Loading sensor nodes...</div></div>
+
+ <div class="sec" id="health"><div><h2>Network health</h2><p>Stored readings and latest communication from each node</p></div></div>
+ <div class="panel">
+  <h3>Node communication summary</h3>
+  <div class="table-wrap"><table>
+   <thead><tr><th>Node</th><th>Status</th><th>Signal (RSSI)</th><th>SNR</th><th>Delivery (24 h)</th><th>Lost</th><th>Total readings</th><th>Last packet</th></tr></thead>
+   <tbody id="networkTable"><tr><td colspan="8">Loading...</td></tr></tbody>
+  </table></div>
+ </div>
+
+ <div class="sec" id="analytics"><div><h2>Climate analytics</h2><p>Compare the latest readings from all sensor nodes</p></div></div>
+ <div class="panel"><div class="chart-grid">
+  <div><h3>Temperature comparison (°C)</h3><div class="chart-wrap"><canvas id="compareTempChart"></canvas></div></div>
+  <div><h3>Humidity comparison (%)</h3><div class="chart-wrap"><canvas id="compareHumidityChart"></canvas></div></div>
+ </div></div>
+
+ <div class="sec" id="history"><div><h2>Historical data</h2><p>Explore stored readings and historical trends</p></div></div>
+ <div class="panel">
+  <div class="controls">
+   <div class="control"><label for="nodeSelect">Select node</label>
+    <select id="nodeSelect"><option value="NODE 1">NODE 1</option><option value="NODE 2">NODE 2</option><option value="NODE 3">NODE 3</option><option value="NODE 4">NODE 4</option></select></div>
+   <div class="control"><label for="timeRange">Time range</label>
+    <select id="timeRange"><option value="24">Last 24 hours</option><option value="168">Last 7 days</option></select></div>
+   <button onclick="loadHistory()">Update graphs</button>
+  </div>
+  <div class="chart-grid">
+   <div><h3>Temperature history (°C)</h3><div class="chart-wrap tall"><canvas id="temperatureChart"></canvas></div></div>
+   <div><h3>Humidity history (%)</h3><div class="chart-wrap tall"><canvas id="humidityChart"></canvas></div></div>
+  </div>
+  <h3 style="margin-top:26px">Selected node statistics</h3>
+  <div class="stats-grid" id="statistics"><div class="stat"><span>Waiting for data</span><strong>--</strong></div></div>
+  <p class="muted" id="historyMessage"></p>
+ </div>
+
+ <div class="sec" id="alerts"><div><h2>Alerts and warnings</h2><p>Automatic checks using the latest available readings</p></div></div>
+ <div class="panel"><div class="alert-list" id="alertList"><div class="alert">Checking sensor conditions...</div></div></div>
+
+ <div class="sec"><div><h2>Alert settings</h2><p>Choose the climate limits and offline timeout for warnings</p></div></div>
+ <div class="panel">
+  <div class="settings-grid">
+   <div class="control"><label for="tempMin">Minimum temperature (°C)</label><input type="number" id="tempMin" step="0.5" value="10"></div>
+   <div class="control"><label for="tempMax">Maximum temperature (°C)</label><input type="number" id="tempMax" step="0.5" value="40"></div>
+   <div class="control"><label for="humidityMin">Minimum humidity (%)</label><input type="number" id="humidityMin" step="1" value="20"></div>
+   <div class="control"><label for="humidityMax">Maximum humidity (%)</label><input type="number" id="humidityMax" step="1" value="80"></div>
+   <div class="control"><label for="weakRssi">Weak signal below (dBm)</label><input type="number" id="weakRssi" step="1" value="-105"></div>
+   <div class="control"><label for="offlineMinutes">Offline timeout (minutes)</label><input type="number" id="offlineMinutes" min="1" max="1440" value="3"></div>
+  </div>
+  <div class="controls" style="margin:16px 0 0"><button onclick="saveSettings()">Save alert settings</button><span class="muted" id="settingsMessage"></span></div>
+  <p class="muted">These settings are saved in this browser. The offline timeout controls dashboard status and alerts.</p>
+ </div>
+
+ <div class="sec" id="export"><div><h2>Reports and data export</h2><p>Download the readings stored on your Raspberry Pi</p></div></div>
+ <div class="panel">
+  <div class="controls">
+   <div class="control"><label for="exportNode">Choose data</label>
+    <select id="exportNode"><option value="ALL">All nodes</option><option value="NODE 1">NODE 1</option><option value="NODE 2">NODE 2</option><option value="NODE 3">NODE 3</option><option value="NODE 4">NODE 4</option></select></div>
+   <button onclick="exportCSV()">Download CSV report</button>
+  </div>
+  <p class="muted">The CSV includes timestamp, node, temperature, humidity, sequence number, signal strength (RSSI), SNR, battery and status flags.</p>
+ </div>
+
+{% if session.get('role') == 'admin' %}
+ <div class="sec" id="admin"><div><h2>Administrator controls</h2><p>Manage sensor-node data and administrative actions</p></div></div>
+ <div class="panel">
+  <h3>Reset node history</h3>
+  <p class="muted">Permanently delete all stored readings for one selected node. Other nodes will not be affected.</p>
+  <div class="controls">
+   <div class="control"><label for="resetNode">Select node</label>
+    <select id="resetNode"><option value="NODE 1">NODE 1</option><option value="NODE 2">NODE 2</option><option value="NODE 3">NODE 3</option><option value="NODE 4">NODE 4</option></select></div>
+   <button type="button" class="danger" onclick="resetNodeHistory()">Reset selected node</button>
+  </div>
+  <p class="muted" id="resetMessage"></p>
+ </div>
+
+ <div class="panel">
+  <h3>Rename nodes and locations</h3>
+  <p class="muted" style="margin-top:-6px">Give each node a name and a place, for example "Balcony" in "Flat 2". Everyone who opens the dashboard sees these names.</p>
+  <div id="nameEditor"></div>
+  <div class="controls" style="margin:14px 0 0"><button type="button" onclick="saveNodeNames()">Save names</button><span class="muted" id="namesMessage"></span></div>
+ </div>
+{% endif %}
+
+</main>
+
+<footer>LoRa Climate Net · Raspberry Pi local monitoring dashboard</footer>
+
+<script>
+const NODES=["NODE 1","NODE 2","NODE 3","NODE 4"];
+const WARM="#ffb15c",SKY="#5cb4ff";
+let latestData={},summaryData={},linkData={},historyData=[];
+let nodeNames={},gatewayData={},editorBuilt=false;
+let temperatureChart=null,humidityChart=null,compareTempChart=null,compareHumidityChart=null;
+const defaultSettings={tempMin:10,tempMax:40,humidityMin:20,humidityMax:80,offlineMinutes:3,weakRssi:-105};
+let settings={...defaultSettings};
+
+Chart.defaults.color="#8aa5b8";
+Chart.defaults.borderColor="rgba(140,190,220,.12)";
+Chart.defaults.font.family='"Segoe UI",system-ui,sans-serif';
+
+const $=id=>document.getElementById(id);
+function escapeHTML(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);}
+function parseDate(v){return new Date(String(v).replace(" ","T"));}
+function formatTime(v){if(!v)return "No data received";const d=parseDate(v);return isNaN(d.getTime())?escapeHTML(v):d.toLocaleString();}
+function formatAge(v){
+ if(!v)return "No packet received";
+ const d=parseDate(v);if(isNaN(d.getTime()))return "Time unavailable";
+ const s=Math.max(0,Math.floor((Date.now()-d.getTime())/1000));
+ if(s<60)return `${s} seconds ago`;if(s<3600)return `${Math.floor(s/60)} minutes ago`;
+ return `${Math.floor(s/3600)} hours ago`;
+}
+function average(vals){const v=vals.filter(x=>x!==null&&x!==undefined&&Number.isFinite(Number(x)));
+ return v.length?v.reduce((a,b)=>a+Number(b),0)/v.length:null;}
+function displayNumber(v,suffix=""){return v===null||v===undefined||!Number.isFinite(Number(v))?"--":`${Number(v).toFixed(1)}${suffix}`;}
+
+function loadSettings(){
+ try{const s=localStorage.getItem("climateNetSettings");if(s)settings={...defaultSettings,...JSON.parse(s)};}
+ catch(e){settings={...defaultSettings};}
+ Object.keys(defaultSettings).forEach(k=>{$(k).value=settings[k];});
+}
+function saveSettings(){
+ const next={};
+ for(const k of Object.keys(defaultSettings)){
+  const v=Number($(k).value);
+  if(!Number.isFinite(v)){$("settingsMessage").textContent="Please enter valid numbers.";return;}
+  next[k]=v;
+ }
+ if(next.tempMin>=next.tempMax||next.humidityMin>=next.humidityMax||next.humidityMin<0||next.humidityMax>100||next.offlineMinutes<1||next.offlineMinutes>1440||next.weakRssi>-30||next.weakRssi<-140){
+  $("settingsMessage").textContent="Check your limits. Minimum must be lower than maximum, and weak signal must be between -140 and -30 dBm.";return;
+ }
+ settings=next;
+ localStorage.setItem("climateNetSettings",JSON.stringify(settings));
+ $("settingsMessage").textContent="Settings saved successfully.";
+ renderOverview();renderNodes();renderNetworkTable();renderAlerts();
+}
+async function fetchJSON(url){
+ const r=await fetch(url,{cache:"no-store"});
+ if(!r.ok)throw new Error(`Request failed: ${r.status}`);
+ return r.json();
+}
+function nm(node){return nodeNames[node]||{name:"",location:""};}
+function titleOf(node){return nm(node).name||node;}
+function subOf(node){const n=nm(node);return n.name?node+(n.location?" · "+n.location:""):(n.location||"");}
+function labelOf(node){const n=nm(node).name;return n?`${n} (${node})`:node;}
+function nodeInfo(node){
+ const base={...(summaryData.nodes?.[node]||{})};const lp=linkData[node]?.last_packet;
+ if(lp&&(!base.last_seen||lp>base.last_seen))base.last_seen=lp;
+ return base;
+}
+function sigBars(rssi){
+ if(rssi===null||rssi===undefined)return '<span class="sig" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
+ const lvl=rssi>=-80?4:rssi>=-92?3:rssi>settings.weakRssi?2:1;
+ return `<span class="sig lv${lvl}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`;
+}
+function pdrText(l){return l&&l.pdr!==null&&l.pdr!==undefined?`${l.pdr.toFixed(1)} %`:"--";}
+function isNodeOnline(info){
+ if(!info||!info.last_seen)return false;
+ const d=parseDate(info.last_seen);if(isNaN(d.getTime()))return false;
+ const age=(Date.now()-d.getTime())/1000;
+ return age>=0&&age<settings.offlineMinutes*60;
+}
+
+function renderNodes(){
+ const grid=$("nodeGrid");grid.innerHTML="";
+ NODES.forEach(node=>{
+  const reading=latestData[node],info=nodeInfo(node),l=linkData[node]||{},online=isNodeOnline(info);
+  const t=reading?reading.temperature:null,h=reading?reading.humidity:null;
+  const hw=Number.isFinite(Number(h))&&h!==null?Math.min(100,Math.max(0,Number(h))):0;
+  const card=document.createElement("div");
+  card.className=`card node-card ${online?"is-online":"is-offline"}`;
+  card.innerHTML=`
+   <div class="thermal"></div>
+   <div class="node-body">
+    <div class="node-top"><div><h3>${escapeHTML(titleOf(node))}</h3><div class="node-sub">${escapeHTML(subOf(node))}</div></div><span class="pill ${online?"online":"offline"}">${online?"ONLINE":"OFFLINE"}</span></div>
+    <div class="big-temp">${displayNumber(t)}<small>°C</small></div>
+    <div class="muted">Temperature</div>
+    <div class="hum-row"><span>Humidity</span><b>${displayNumber(h," %")}</b></div>
+    <div class="bar"><i style="width:${hw}%"></i></div>
+    <div class="node-meta"><div class="link-row">${sigBars(l.last_rssi)}<span>${l.last_rssi!=null?`${l.last_rssi} dBm · SNR ${l.last_snr} dB`:"No signal data yet"}</span></div><div>Delivery (24 h): ${pdrText(l)}${l.lost?` · ${l.lost} lost`:""}</div><div>Last packet: ${formatAge(info.last_seen)}</div></div>
+   </div>`;
+  grid.appendChild(card);
+ });
+}
+function renderOverview(){
+ const online=NODES.filter(n=>isNodeOnline(nodeInfo(n))).length;
+ const at=displayNumber(average(NODES.map(n=>latestData[n]?.temperature)),"°C");
+ const ah=displayNumber(average(NODES.map(n=>latestData[n]?.humidity)),"%");
+ const lk=NODES.map(n=>linkData[n]||{});const exp=lk.reduce((a,l)=>a+(l.expected||0),0),rec=lk.reduce((a,l)=>a+(l.received||0),0);
+ $("overallPdr").textContent=exp?`${(100*rec/exp).toFixed(1)} %`:"--";
+ $("onlineNodes").textContent=online;
+ $("offlineNodes").textContent=NODES.length-online;
+ $("averageTemp").textContent=at;$("averageHumidity").textContent=ah;
+ $("heroTemp").textContent=at;$("heroHum").textContent=ah;
+ $("heroOnline").textContent=`${online}/${NODES.length}`;
+ $("totalReadings").textContent=summaryData.total_readings??"--";
+}
+function renderNetworkTable(){
+ $("networkTable").innerHTML=NODES.map(node=>{
+  const info=nodeInfo(node),l=linkData[node]||{},on=isNodeOnline(info);
+  return `<tr><td><strong>${escapeHTML(titleOf(node))}</strong><div class="muted">${escapeHTML(subOf(node))}</div></td>
+   <td><span class="pill ${on?"online":"offline"}">${on?"ONLINE":"OFFLINE"}</span></td>
+   <td>${sigBars(l.last_rssi)}${l.last_rssi!=null?l.last_rssi+" dBm":"--"}</td><td>${l.last_snr!=null?l.last_snr+" dB":"--"}</td><td>${pdrText(l)}</td><td>${l.lost??"--"}</td><td>${info.reading_count??0}</td><td>${formatTime(info.last_seen)}</td></tr>`;
+ }).join("");
+}
+function renderAlerts(){
+ const alerts=[];
+ if(gatewayData.status==="offline")alerts.push({type:"danger",text:`Gateway offline: no heartbeat since ${formatTime(gatewayData.last_heartbeat)}. Node data may be missing.`});
+ NODES.forEach(node=>{
+  const info=nodeInfo(node),l=linkData[node]||{},reading=latestData[node],online=isNodeOnline(info);
+  if(!info.last_seen){alerts.push({type:"danger",text:`${labelOf(node)}: No readings have been received yet.`});return;}
+  if(!online){alerts.push({type:"danger",text:`${labelOf(node)}: Offline. Last packet: ${formatTime(info.last_seen)}.`});return;}
+  if(l.last_flags&1){alerts.push({type:"danger",text:`${labelOf(node)}: Sensor fault. The DHT sensor is not giving valid readings.`});return;}
+  if(l.last_flags&2)alerts.push({type:"warning",text:`${labelOf(node)}: Low battery.`});
+  if(l.last_rssi!==null&&l.last_rssi!==undefined&&l.last_rssi<=settings.weakRssi)alerts.push({type:"warning",text:`${labelOf(node)}: Weak link (${l.last_rssi} dBm). It may drop out soon.`});
+  if(reading){
+   const t=Number(reading.temperature),h=Number(reading.humidity);
+   if(Number.isFinite(t)&&(t<settings.tempMin||t>settings.tempMax))alerts.push({type:"warning",text:`${labelOf(node)}: Temperature limit crossed (${t.toFixed(1)} °C).`});
+   if(Number.isFinite(h)&&(h<settings.humidityMin||h>settings.humidityMax))alerts.push({type:"warning",text:`${labelOf(node)}: Humidity limit crossed (${h.toFixed(1)} %).`});
+  }
+ });
+ if(!alerts.length)alerts.push({type:"success",text:"All reporting nodes are online, with good signal and within the configured climate limits."});
+ $("alertList").innerHTML=alerts.map(a=>`<div class="alert ${a.type}">${escapeHTML(a.text)}</div>`).join("");
+}
+function formatDuration(s){
+ s=Math.max(0,Number(s)||0);
+ const d=Math.floor(s/86400),h=Math.floor((s%86400)/3600),m=Math.floor((s%3600)/60);
+ if(d)return `${d}d ${h}h`;if(h)return `${h}h ${m}m`;return `${m}m`;
+}
+function renderGateway(){
+ const st=gatewayData.status||"unknown";
+ $("gatewayStatus").textContent=st==="online"?"Online":st==="offline"?"Offline":"Unknown";
+ $("gatewayFoot").textContent=st==="online"?`Uptime ${formatDuration(gatewayData.uptime_seconds||0)}`:
+  st==="offline"?`Last heartbeat ${formatAge(gatewayData.last_heartbeat)}`:"Gateway not reporting yet";
+}
+function updateServerStatus(health){
+ const on=health.status==="online";
+ $("serverDot").className=`dot ${on?"green":"red"}`;
+ $("serverStatus").textContent=on?"Dashboard service online":"Dashboard service unavailable";
+ $("dashboardUptime").textContent=formatDuration(health.uptime_seconds||0);
+ $("totalReadings").textContent=health.total_readings??"--";
+}
+
+function makeComparisonChart(id,old,label,values,color,unit){
+ if(old)old.destroy();
+ return new Chart($(id).getContext("2d"),{type:"bar",
+  data:{labels:NODES.map(titleOf),datasets:[{label,data:values,backgroundColor:color+"cc",hoverBackgroundColor:color,borderRadius:8,maxBarThickness:52}]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+   scales:{y:{beginAtZero:false,title:{display:true,text:unit}},x:{grid:{display:false}}}}});
+}
+function renderComparisons(){
+ const num=(n,k)=>{const v=latestData[n]?.[k];return v===undefined||v===null?null:Number(v);};
+ compareTempChart=makeComparisonChart("compareTempChart",compareTempChart,"Temperature",NODES.map(n=>num(n,"temperature")),WARM,"°C");
+ compareHumidityChart=makeComparisonChart("compareHumidityChart",compareHumidityChart,"Humidity",NODES.map(n=>num(n,"humidity")),SKY,"%");
+}
+
+async function refreshDashboard(){
+ try{
+  const [latest,summary,health,link,gateway]=await Promise.all([fetchJSON("/api/latest"),fetchJSON("/api/summary"),fetchJSON("/api/health"),fetchJSON("/api/linkhealth?hours=24").catch(()=>({nodes:{}})),fetchJSON("/api/gateway").catch(()=>({status:"unknown"}))]);
+  latestData=latest||{};summaryData=summary||{};linkData=link.nodes||{};gatewayData=gateway||{};
+  renderOverview();renderNodes();renderNetworkTable();renderAlerts();renderComparisons();renderGateway();updateServerStatus(health);
+  if(gatewayData.status==="offline"){$("serverDot").className="dot red";$("serverStatus").textContent="Gateway offline";}
+  else if(gatewayData.status==="online"){$("serverStatus").textContent="Dashboard and gateway online";}
+  const now=new Date().toLocaleTimeString();
+  $("lastUpdated").textContent=`Updated ${now}`;
+ }catch(e){
+  console.error(e);
+  $("serverDot").className="dot red";
+  $("serverStatus").textContent="Dashboard connection error";
+ }
+}
+
+function destroyHistoryCharts(){
+ if(temperatureChart){temperatureChart.destroy();temperatureChart=null;}
+ if(humidityChart){humidityChart.destroy();humidityChart=null;}
+}
+function drawHistoryChart(id,old,label,labels,values,color){
+ if(old)old.destroy();
+ const ctx=$(id).getContext("2d");
+ const g=ctx.createLinearGradient(0,0,0,330);
+ g.addColorStop(0,color+"55");g.addColorStop(1,color+"00");
+ return new Chart(ctx,{type:"line",
+  data:{labels,datasets:[{label,data:values,borderColor:color,backgroundColor:g,fill:true,tension:.3,borderWidth:2,
+   pointRadius:values.length>150?0:2,pointHoverRadius:5}]},
+  options:{responsive:true,maintainAspectRatio:false,interaction:{intersect:false,mode:"index"},
+   plugins:{legend:{display:false}},
+   scales:{x:{grid:{display:false},ticks:{maxTicksLimit:7,maxRotation:0}},y:{title:{display:true,text:label}}}}});
+}
+function showStatistics(temps,hums){
+ function stats(vals){const v=vals.filter(Number.isFinite);if(!v.length)return null;
+  return{min:Math.min(...v),max:Math.max(...v),avg:v.reduce((a,b)=>a+b,0)/v.length};}
+ const t=stats(temps),h=stats(hums);
+ const items=[["Temperature minimum",t?`${t.min.toFixed(1)} °C`:"--"],["Temperature maximum",t?`${t.max.toFixed(1)} °C`:"--"],
+  ["Temperature average",t?`${t.avg.toFixed(1)} °C`:"--"],["Humidity minimum",h?`${h.min.toFixed(1)} %`:"--"],
+  ["Humidity maximum",h?`${h.max.toFixed(1)} %`:"--"],["Humidity average",h?`${h.avg.toFixed(1)} %`:"--"],
+  ["Total readings",historyData.length]];
+ $("statistics").innerHTML=items.map(([l,v])=>`<div class="stat"><span>${l}</span><strong>${v}</strong></div>`).join("");
+}
+async function loadHistory(){
+ const node=$("nodeSelect").value,hours=$("timeRange").value,msg=$("historyMessage");
+ msg.textContent="Loading historical readings...";
+ try{
+  const data=await fetchJSON(`/api/history?node=${encodeURIComponent(node)}&hours=${hours}`);
+  historyData=data;
+  if(!Array.isArray(data)||data.length===0){
+   destroyHistoryCharts();
+   $("statistics").innerHTML='<div class="stat"><span>No historical data</span><strong>--</strong></div>';
+   msg.textContent="No readings available for this node in the selected period.";return;
+  }
+  const labels=data.map(r=>{const d=parseDate(r.timestamp);return isNaN(d.getTime())?r.timestamp:d.toLocaleString();});
+  const temps=data.map(r=>Number(r.temperature)),hums=data.map(r=>Number(r.humidity));
+  temperatureChart=drawHistoryChart("temperatureChart",temperatureChart,"Temperature (°C)",labels,temps,WARM);
+  humidityChart=drawHistoryChart("humidityChart",humidityChart,"Humidity (%)",labels,hums,SKY);
+  showStatistics(temps,hums);
+  msg.textContent=`${data.length} readings displayed for ${node}.`;
+ }catch(e){console.error(e);msg.textContent="Could not load historical readings.";}
+}
+
+function applyNamesToSelects(){
+ ["nodeSelect","exportNode","resetNode"].forEach(id=>{
+  const sel=$(id);if(!sel)return;
+  [...sel.options].forEach(o=>{if(o.value.startsWith("NODE"))o.textContent=nm(o.value).name?`${o.value} · ${nm(o.value).name}`:o.value;});
+ });
+}
+function buildNameEditor(){
+ const box=$("nameEditor");if(!box||editorBuilt)return;
+ editorBuilt=true;
+ box.innerHTML=NODES.map((n,i)=>`<div class="name-row"><strong>${n}</strong>
+  <input id="nameInput${i}" maxlength="30" aria-label="Name for ${n}" placeholder="Name, e.g. Balcony" value="${escapeHTML(nm(n).name)}">
+  <input id="locInput${i}" maxlength="40" aria-label="Location for ${n}" placeholder="Location, e.g. Flat 2, first floor" value="${escapeHTML(nm(n).location)}"></div>`).join("");
+}
+async function loadNames(){
+ try{nodeNames=await fetchJSON("/api/node-names");}catch(e){return;}
+ applyNamesToSelects();buildNameEditor();
+ renderNodes();renderNetworkTable();renderAlerts();renderComparisons();
+}
+async function saveNodeNames(){
+ const msg=$("namesMessage");msg.textContent="Saving...";
+ const names={};
+ NODES.forEach((n,i)=>{names[n]={name:$("nameInput"+i).value,location:$("locInput"+i).value};});
+ try{
+  const r=await fetch("/api/admin/node-names",{method:"POST",
+   headers:{"Content-Type":"application/json","X-CSRF-Token":"{{ csrf_token }}"},
+   body:JSON.stringify({names})});
+  const result=await r.json();
+  if(!r.ok)throw new Error(result.error||"Save failed");
+  msg.textContent="Names saved.";
+  await loadNames();
+ }catch(e){msg.textContent="Error: "+e.message;}
+}
+async function resetNodeHistory(){
+ const node=$("resetNode").value;
+ if(!confirm(`Are you sure you want to permanently delete all history for ${node}?`))return;
+ const msg=$("resetMessage");msg.textContent="Resetting node history...";
+ try{
+  const r=await fetch("/api/admin/reset-node",{method:"POST",
+   headers:{"Content-Type":"application/json","X-CSRF-Token":"{{ csrf_token }}"},
+   body:JSON.stringify({node:node,confirmation:`DELETE ${node}`})});
+  const result=await r.json();
+  if(!r.ok)throw new Error(result.error||"Reset failed");
+  msg.textContent=`${result.node}: ${result.deleted_readings} readings deleted successfully.`;
+  await refreshDashboard();await loadHistory();
+ }catch(e){msg.textContent="Error: "+e.message;}
+}
+function exportCSV(){window.location.href=`/api/export?node=${encodeURIComponent($("exportNode").value)}`;}
+
+$("nodeSelect").addEventListener("change",loadHistory);
+$("timeRange").addEventListener("change",loadHistory);
+loadSettings();loadNames();refreshDashboard();loadHistory();
+setInterval(refreshDashboard,5000);
+setInterval(loadHistory,60000);
+setInterval(loadNames,60000);
+</script>
+</body>
+</html>
